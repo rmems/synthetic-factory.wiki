@@ -10,7 +10,7 @@ disk.
 ## 1. Factory registry (identity authority)
 
 Every factory is one reviewed row in `config/FACTORY-REGISTRY.json`
-(`factory-registry-v0.2`), keyed by exact `path_id` and `payload_factory`,
+(`factory-registry-v0.3`), keyed by exact `path_id` and `payload_factory`,
 naming its generator, provider/channel assignment, and rights profile.
 Identity authority is this file, not a slug allowlist. Onboarding a generator
 requires adding a registry row **and** its exact
@@ -27,17 +27,21 @@ are required. The rights mapping lives in
   whose catalogs were authored in Grok sessions. Measurable, comparable, and
   (where redistribution is cleared) publishable — never entering SFT, DPO,
   RL, distillation, or any other weight update.
-- **Training-candidate** (`training_candidate` / `allowed` once the row's
-  evidence is in place): registry-registered procedural generators with
+- **Training-candidate** (`training_candidate` / `allowed`): registry-registered procedural generators with
   human-authored or permissively sourced catalogs; deterministic in-repo
   simulators admitted as authoritative oracles; DeepSeek / Nemotron lanes only
-  after their terms snapshots are pinned.
+  after their terms snapshots are pinned. The one training-candidate row in the
+  registry today is `python-function-repair-factory` (`python-repair-mutator`
+  2.0.0, catalog `python-repair-v1`, evidence: TheAlgorithms/Python MIT commit
+  `2067ce6dfb3b0426a88c7a40531e355a5c703cff`), which carries
+  `project_training_policy: allowed`.
 
 Unknown provenance resolves to blocked. `training_ready` in an audit,
 `COMPOSE.json`, or `provenance.json` is the structural-and-quality verdict
 only — it never means training-eligible, which is
-`project_training_policy: allowed`, and no registry row carries that value
-yet.
+`project_training_policy: allowed`. Exactly one registry row carries that
+value today (`python-function-repair-factory`); the remaining 51 rows are
+`blocked`.
 
 ## 3. Code-driven generation
 
