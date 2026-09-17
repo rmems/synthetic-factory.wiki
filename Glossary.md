@@ -1,0 +1,102 @@
+# Glossary
+
+Terms as used in `rmems/synthetic-factory` (see `README.md`,
+`config/FACTORY-REGISTRY.json`, and `schemas/` for the authoritative
+definitions).
+
+## Generator / factory
+
+- **Generator**: the thing that produces records — a registry-registered
+  procedural generator, a deterministic in-repo simulator admitted as an
+  authoritative oracle, or (historically) a hosted frontier model.
+- **Factory**: one reviewed row in the registry, keyed by exact `path_id` and
+  `payload_factory`, naming a generator, its provider/channel assignment,
+  and its rights profile. The Fable 5 generator appears on five rows, Grok
+  4.6 on 44.
+- **Mill**: the procedural record mill whose output is detected by declared
+  payload factory, mill id prefix, and goal family
+  (`pipelines/mill_family.py`). `mill_mix` in the census flags records whose
+  mill signals belong to a different factory than the directory they were
+  published under.
+
+## Rights and provenance
+
+- **Rights policy**: the fail-closed policy from PR #168
+  (`pipelines/rights_*.py`, `schemas/rights-policy-v1.mapping.json`) that
+  resolves a registry row to `intended_use` and `project_training_policy`.
+  Unknown provenance resolves to blocked.
+- **Research-only** (`research_only` / `blocked`): frontier hosted-model
+  outputs and mill-generated records whose catalogs were authored in Grok
+  sessions. Measurable and (where cleared) publishable; never entering SFT,
+  DPO, RL, distillation, or any weight update.
+- **Training-candidate** (`training_candidate` / `allowed` once the row's
+  evidence is in place): procedural generators with human-authored or
+  permissively sourced catalogs; admitted simulators; DeepSeek / Nemotron
+  lanes after their terms snapshots are pinned.
+- **training_ready**: the structural-and-quality verdict from an audit,
+  `COMPOSE.json`, or `provenance.json`. It never means training-eligible;
+  training eligibility is `project_training_policy: allowed`.
+- **Provenance**: recorded origin and transformation history of records
+  (`provenance.json`, `provenance.md`). Historical Fable/Grok provenance
+  remains reproducible from git history and published Hugging Face artifacts.
+
+## Curation
+
+- **Curation lane**: one of the five ordered transform positions —
+  identity, bridge, preferences, coding, rewards — applied by
+  `pipelines/compose_curated.py` in a documented order. Six record-level
+  transform modules implement them: the coding position dispatches to
+  `curate_coding` or `curate_agentic`, not both.
+- **Compose manifest** (`manifest/compose-manifest.jsonl`): one entry per
+  source record — source hashes, per-lane transform name/version, action,
+  reason codes, output hash.
+- **Reward sidecar** (`manifest/reward-sidecars.jsonl`): reversible copy of
+  every source reward, so reward transforms are auditable.
+- **COMPOSE.json**: compose-time record of counts, exclusions by reason code,
+  output digests, and the audit result.
+- **Integration plan** (`curation-integration-plan/v1`): the data-defined
+  composition order — a reviewer-readable chain of which lane outputs were
+  overlaid in which order.
+- **Review sample** (`review-sample.json`, `review-verdicts.json`): the
+  stratified human-review sample recorded by `curate_gate.py integrate`, and
+  the per-record verdicts a human must supply before promotion.
+
+## Outputs
+
+- **Raw**: dated dumps under `outputs/raw/`; append-only JSONL.
+- **Cleaned**: remapped copies under `outputs/cleaned/`; `sim_or_real` is
+  never `real`.
+- **Curated**: composed, audited, review-sampled destinations under
+  `outputs/curated/` (gitignored). Empty as of this writing — no curated
+  corpus is published.
+- **Export**: the lossless output of `pipelines/export_hf.py` — byte-identical
+  payload, viewer Parquet, `train.jsonl` / `eval.jsonl` splits,
+  `provenance.json`, and `EVAL_PROTOCOL.md`.
+- **release-status.json**: the per-dataset license/release declarations on
+  Hugging Face; `python3 pipelines/verify_hf_release.py` fails closed when
+  the card, Hub tag, and this file disagree.
+
+## Code-driven pipeline
+
+- **Code-driven pipeline**: the refocus direction — AST generation,
+  compilation, tests, analysis, tracing, repair, verification, and artifact
+  recording — replacing prompt-heavy generation.
+- **Catalog** (`catalogs/`): human-authored or permissively sourced program
+  sets (e.g. `catalogs/python-repair-v1/`) feeding code-driven generators.
+- **Admission**: the gate a code-repair candidate must pass
+  (`pipelines/code_repair/admission.py`, `docs/code-repair-admission.md`).
+- **Trusted replay**: deterministic re-execution of recorded runs
+  (`pipelines/code_repair/trusted_replay.py`). Exact mechanism: TBD.
+
+## Misc
+
+- **Spikenaut / Agoge**: the target projects the public dataset family serves
+  (e.g. Thalamic Relay Trajectories, Neuromorphic Event-Language Bridge are
+  Spikenaut targets; see the dataset table in `README.md`).
+- **Preference pair gates**: same-state Thalamic pairs use the same-context
+  gate; homogeneous episode pairs use the reviewed trajectory gate; mixed
+  side families are excluded with an explicit reason code.
+- **No trainer**: the invariant that compose and export never launch training
+  and never create or upload a Hugging Face repository.
+- **Driver**: `.claude/skills/run-synthetic-factory/driver.py` — the
+  operator driver (e.g. `driver.py smoke` for a smoke check).
