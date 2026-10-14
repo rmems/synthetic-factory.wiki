@@ -10,13 +10,15 @@ disk.
 ## 1. Factory registry (identity authority)
 
 Every factory is one reviewed row in `config/FACTORY-REGISTRY.json`
-(`factory-registry-v0.3`), keyed by exact `path_id` and `payload_factory`,
+(`schema_version: factory-registry-v0.4`, 68 rows), keyed by exact `path_id` and `payload_factory`,
 naming its generator, provider/channel assignment, and rights profile.
 Identity authority is this file, not a slug allowlist. Onboarding a generator
 requires adding a registry row **and** its exact
 `(generator, generator_version)` provider/channel assignment to
-`_REVIEWED_GENERATOR_RIGHTS` in `pipelines/curate_identity.py`; both reviews
-are required. The rights mapping lives in
+`_REVIEWED_GENERATOR_RIGHTS` in `pipelines/curate_identity.py` (defined in
+`pipelines/curate_identity_registry_rows.py`); both reviews are required.
+Model-channel rows must also match `schemas/model-channel-source-policy-v1.json`
+exactly. The rights mapping lives in
 `schemas/rights-policy-v1.mapping.json` and is enforced by
 `pipelines/rights_*.py`.
 
@@ -27,21 +29,34 @@ are required. The rights mapping lives in
   whose catalogs were authored in Grok sessions. Measurable, comparable, and
   (where redistribution is cleared) publishable — never entering SFT, DPO,
   RL, distillation, or any other weight update.
-- **Training-candidate** (`training_candidate` / `allowed`): registry-registered procedural generators with
+- **Training-candidate** (`training_candidate` / `allowed` once the row's
+  evidence is in place): registry-registered procedural generators with
   human-authored or permissively sourced catalogs; deterministic in-repo
-  simulators admitted as authoritative oracles; DeepSeek / Nemotron lanes only
-  after their terms snapshots are pinned. The one training-candidate row in the
-  registry today is `python-function-repair-factory` (`python-repair-mutator`
-  2.0.0, catalog `python-repair-v1`, evidence: TheAlgorithms/Python MIT commit
-  `2067ce6dfb3b0426a88c7a40531e355a5c703cff`), which carries
-  `project_training_policy: allowed`.
+  simulators admitted as authoritative oracles; pinned local open-weight
+  generators on `local_vllm` (Nemotron 3 Nano 4B first, then Lightning /
+  Muse Glimmer / Granite specialists) and OpenRouter models only when
+  generation-time `distillable=true` catalog membership plus underlying terms
+  snapshots are pinned. A rights decision for one channel never unblocks
+  another: local vLLM ≠ local Ollama ≠ OpenRouter ≠ NIM/watsonx/hosted API.
 
-Unknown provenance resolves to blocked. `training_ready` in an audit,
-`COMPOSE.json`, or `provenance.json` is the structural-and-quality verdict
-only — it never means training-eligible, which is
-`project_training_policy: allowed`. Exactly one registry row carries that
-value today (`python-function-repair-factory`); the remaining 51 rows are
-`blocked`.
+Registry at HEAD: 13 rows carry `project_training_policy: allowed` and 55 are
+`blocked`. The `allowed` rows are the procedural
+`python-function-repair-factory`, `oracle-grounded`, and
+`fault-recovery-simulator-factory`, plus ten reviewed model-channel rows
+(local vLLM/Ollama Nemotron, Muse Glimmer, Granite, and OpenRouter
+DeepSeek/Nemotron/Kimi/Qwen/Phi). For model-channel rows `allowed` is channel
+eligibility only — not a publish or training-ready claim.
+
+Unknown provenance resolves to blocked. Identity attaches a bound rights
+envelope to every retained mapping, and compose, the training audit, the
+curation gate, and Hugging Face export enforce it. `training_ready` for
+identity-cleaned or composed records, in `COMPOSE.json`, or in export
+`provenance.json` covers both structural and rights checks; raw-run audits
+remain structural diagnostics only and grant no export authority. Project
+policy and provider training status are independent: both must be `allowed`,
+with reviewed evidence and an exact source-byte binding, before a record can
+enter a training-ready export. Existing curated artifacts without complete
+bound rights evidence must be regenerated through identity and compose.
 
 ## 3. Code-driven generation
 
@@ -61,6 +76,39 @@ recording. Concrete in-repo machinery for this direction:
 
 Details of each stage: TBD (write-ups for the AST and tracing stages are not
 in the repo yet).
+
+### Oracle-grounded and parity families
+
+Generator proposes, oracle measures (`docs/oracle-grounded-datasets.md`):
+`pipelines/oracle_generate.py` / `oracle_validate.py --reproduce`. Default runs
+use deterministic in-repo reference simulators stamped
+`implementation: "reference"`; `--backend rust` runs the two crate-native
+profiles (`axon-encoder 0.4.0`, `neuromod 0.6.0`) through the prebuilt
+`sf-oracle` executable, while the other three families keep their reference
+implementations. Two parity families (`pipelines/hardware_parity.py`,
+`pipelines/nir_equivalence.py`) test whether a neuromorphic computation
+survives deployment or interchange; no FPGA and no upstream NIR runtime
+executes in this repo (see `docs/parity-oracles.md`).
+
+### Tool-world families
+
+A deterministic, stdlib-only environment (`pipelines/tool_world/`, CLI
+`pipelines/tool_world_cli.py`) executes every tool call a solver proposes
+across four surfaces (catalog browser, workspace, delegation, MCP-style
+servers; packs under `catalogs/tool-world-v1/`). Success is a predicate over
+environment state and every record replays from `(pack, seed, actions)`.
+The first slice is generator-side only and writes outside `outputs/raw/`
+(`docs/tool-world-families-design.md`).
+
+### Rust workspace
+
+`Cargo.toml` defines a workspace of three process adapters under `rust/`:
+
+| Crate | Role |
+|---|---|
+| `sf-oracle` | Crate-backed oracle: one `sf-oracle/1` JSON request on stdin → one response on stdout (exit 2 on error). Families `spike-encoder-equivalence-pairs` (`axon-encoder`, `axon-stream-v1`) and `neuron-dynamics-counterfactuals` (`neuromod`, `neuromod-lif-v1`). Build with `cargo build --locked -p sf-oracle`; generation never invokes Cargo. |
+| `nir-rs-adapter` (`rust/nir-rs`) | Exposes the `nir-rs` crate as the NIR cross-runtime equivalence oracle. |
+| `silicon-bridge-transport` (`rust/silicon-bridge`) | Drives a Spikenaut FPGA board over UART through the `silicon-bridge` crate. |
 
 ## 4. Validation and census
 
@@ -130,9 +178,9 @@ produced the snapshot.
 
 - `outputs/raw/` — dated dumps; append-only raw JSONL.
 - `outputs/cleaned/` — remapped copies; `sim_or_real` is never `real`.
-- `outputs/curated/` — gitignored compose destinations; **currently empty** —
-  no curated corpus is published yet, because curation still depends on
-  deterministic curation, strict audit, and sampled review.
+- `outputs/curated/` — gitignored compose destinations (`records/`,
+  `manifest/`, `COMPOSE.json`), `export_hf.py` exports, and reviewed
+  promotion snapshots from `curate_gate.py promote`. Not committed to git.
 - `experiments/` — harvest notes and mid-run snapshots.
 
 Dataset payloads are published separately on Hugging Face; this repo does not
@@ -147,3 +195,7 @@ carry full raw, cleaned, candidate, or curated corpora.
 - No hosted-model prompt generation on `main`: the historical prompt lane
   was retired in issue #184 and is preserved at tag
   `legacy-prompt-factory-v0.2`.
+
+---
+
+*Last updated: October 14, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `57c1485` (main)*

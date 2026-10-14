@@ -34,7 +34,12 @@ Notes:
   and its structural validator must fail and identify a JSON parse error
   (see `REVIEW.md`).
 - GitHub Actions runs these checks on pull requests and `main`
-  (`.github/workflows/python.yml`, `.github/workflows/python-smoke.yml`).
+  (`.github/workflows/python.yml`, `.github/workflows/python-smoke.yml`);
+  `qodana.yml` and `hf-release-verify.yml` are the other workflows.
+- To mirror the CI coverage job, `REVIEW.md` uses a local venv with only
+  `coverage==7.15.4` installed and runs the suite under `coverage run`.
+- The optional Rust oracle is built separately:
+  `cargo build --locked -p sf-oracle` (see [Architecture](Architecture)).
 
 ## First reads
 
@@ -75,3 +80,7 @@ git show legacy-prompt-factory-v0.2:prompts/01-thalamic-trajectory-factory.md
 
 Do not add hosted-model prompt generation on `main`. See
 [Architecture](Architecture) for the code-driven direction.
+
+---
+
+*Last updated: October 14, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `57c1485` (main)*

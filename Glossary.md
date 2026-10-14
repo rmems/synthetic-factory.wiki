@@ -33,9 +33,13 @@ definitions).
   evidence is in place): procedural generators with human-authored or
   permissively sourced catalogs; admitted simulators; DeepSeek / Nemotron
   lanes after their terms snapshots are pinned.
-- **training_ready**: the structural-and-quality verdict from an audit,
-  `COMPOSE.json`, or `provenance.json`. It never means training-eligible;
-  training eligibility is `project_training_policy: allowed`.
+- **training_ready**: for identity-cleaned or composed records,
+  `COMPOSE.json`, and export `provenance.json`, the combined structural and
+  rights verdict. Raw-run audits are structural diagnostics only and grant no
+  export authority.
+- **Model-channel row**: a registry row for a pinned local or OpenRouter
+  generator channel; must match `schemas/model-channel-source-policy-v1.json`.
+  Its `allowed` value is channel eligibility, not a training-ready claim.
 - **Provenance**: recorded origin and transformation history of records
   (`provenance.json`, `provenance.md`). Historical Fable/Grok provenance
   remains reproducible from git history and published Hugging Face artifacts.
@@ -88,6 +92,13 @@ definitions).
 - **Trusted replay**: deterministic re-execution of recorded runs
   (`pipelines/code_repair/trusted_replay.py`). Exact mechanism: TBD.
 
+- **Oracle-grounded family**: generator proposes, oracle measures; reference
+  simulators by default, crate-native via `--backend rust` / `sf-oracle`.
+- **Tool-world family**: deterministic tool-use environment whose records
+  replay from `(pack, seed, actions)`.
+- **sf-oracle**: the Rust process adapter in `rust/sf-oracle` speaking the
+  `sf-oracle/1` stdin/stdout JSON protocol.
+
 ## Misc
 
 - **Spikenaut / Agoge**: the target projects the public dataset family serves
@@ -100,3 +111,7 @@ definitions).
   and never create or upload a Hugging Face repository.
 - **Driver**: `.claude/skills/run-synthetic-factory/driver.py` — the
   operator driver (e.g. `driver.py smoke` for a smoke check).
+
+---
+
+*Last updated: October 14, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `57c1485` (main)*

@@ -35,3 +35,7 @@ artifacts.
   prompting on `main`.
 - **No trainer.** Nothing in this repo launches training; pipelines produce
   verified splits and an evaluation protocol on disk.
+
+---
+
+*Last updated: October 14, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `57c1485` (main)*
