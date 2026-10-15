@@ -12,7 +12,7 @@ flowchart LR
     REG[config/FACTORY-REGISTRY.json<br/>+ rights policy] -.gates.-> GEN
     GEN[registered generators<br/>procedural · oracle-grounded · tool-world · model-channel] --> RAW[outputs/raw<br/>append-only JSONL]
     RAW --> CEN[census.py · validate_run.py · check_records.py]
-    CEN --> CLN[outputs/cleaned]
+    CEN -->|promote.py| CLN[outputs/cleaned]
     CLN --> CMP[compose_curated.py<br/>identity→bridge→preferences→coding→rewards]
     CMP --> GATE[curate_gate.py<br/>audit + human review sample]
     GATE --> CUR[outputs/curated]
