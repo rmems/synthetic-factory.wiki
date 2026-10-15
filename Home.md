@@ -7,7 +7,7 @@
 frontier model producing it.**
 
 This wiki covers the `rmems/synthetic-factory` repository: stdlib-only Python
-CLIs under `pipelines/`, a reviewed factory registry in
+pipelines under `pipelines/` (direct CLI and package-importable children; #441), a reviewed factory registry in
 `config/FACTORY-REGISTRY.json`, schemas and rights-policy mappings in
 `schemas/`, and an operator driver at
 `.claude/skills/run-synthetic-factory/driver.py`. There is no service to boot
@@ -41,4 +41,4 @@ artifacts.
 
 ---
 
-*Last updated: October 14, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `57c1485` (main)*
+*Last updated: October 15, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `5e3b048` (main)*

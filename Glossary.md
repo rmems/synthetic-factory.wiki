@@ -114,4 +114,11 @@ definitions).
 
 ---
 
-*Last updated: October 14, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `57c1485` (main)*
+
+## Dual-import / package child
+
+A `pipelines` module that runs both as `python3 pipelines/x.py` and as
+`import pipelines.x` via the assert/join/expose prelude (`CLAUDE.md`). Eight
+former direct-only CLIs gained this in #441.
+
+*Last updated: October 15, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `5e3b048` (main)*

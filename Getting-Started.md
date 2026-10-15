@@ -38,6 +38,12 @@ Notes:
   `qodana.yml` and `hf-release-verify.yml` are the other workflows.
 - To mirror the CI coverage job, `REVIEW.md` uses a local venv with only
   `coverage==7.15.4` installed and runs the suite under `coverage run`.
+
+- Pipelines modules that used to be package-unimportable (`next_round`,
+  `quality_gate_*`, `card_schema*`, `verify_execution*`) now resolve under
+  `import pipelines.<name>` (#441). Prefer the package form in new code; the
+  CLI form is unchanged. See [Architecture](Architecture) §8.
+
 - The optional Rust oracle is built separately:
   `cargo build --locked -p sf-oracle` (see [Architecture](Architecture)).
 
@@ -83,4 +89,4 @@ Do not add hosted-model prompt generation on `main`. See
 
 ---
 
-*Last updated: October 14, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `57c1485` (main)*
+*Last updated: October 15, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `5e3b048` (main)*

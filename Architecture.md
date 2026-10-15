@@ -198,7 +198,45 @@ produced the snapshot.
 Dataset payloads are published separately on Hugging Face; this repo does not
 carry full raw, cleaned, candidate, or curated corpora.
 
-## 8. What the pipeline deliberately does not do
+## 8. Pipelines dual-import model (#441)
+
+Most `pipelines/*.py` modules work both as a direct CLI
+(`python3 pipelines/x.py`, which puts `pipelines/` on `sys.path` and
+`import sibling`) and as a package child (`import pipelines.x` /
+`from pipelines import x`) via the shared assert/join/expose prelude and
+`_expose_package_sibling` finalizer documented in `CLAUDE.md`.
+
+As of #441 (`5e3b048`), eight modules that previously imported siblings by
+bare name only — and therefore raised `ModuleNotFoundError` under
+`import pipelines.<name>` — use that prelude:
+
+| Module | Notes |
+|--------|-------|
+| `next_round` | CLI form unchanged |
+| `quality_gate_audit` | |
+| `quality_gate_embedding` | |
+| `card_schema` | |
+| `card_schema_validate` | |
+| `card_schema_yaml` | |
+| `verify_execution` | package form imports validators outright (no CLI fallbacks) |
+| `verify_execution_shapes` | package form loads host via `importlib.import_module(".verify_execution")` to avoid a static cycle |
+
+None of the eight is registered in `_PACKAGE_SIBLING_NAMES`
+(`pipelines/__init__.py` was not edited — it is a parity shared source).
+`driver.py` and `scripts/publish_grok46_hub.py` still insert `pipelines/` on
+`sys.path` before bare-name imports. Coverage:
+`tests/test_cli_sibling_package_imports.py` and
+`tests/cli_sibling_import_probe.py`.
+
+## 9. Fail-closed test pins (#480)
+
+#480 adds focused tests that change one property of a valid input and assert
+the exact refusal message for under-covered compose, export, identity, and
+validator modules (plus lizard length cleanups in four test modules). Shared
+helper: `tests/refusal_case_support.py`. No `pipelines/` production code
+changed in that PR.
+
+## 10. What the pipeline deliberately does not do
 
 - No trainer: neither compose nor export launches local or cloud training,
   creates, or uploads a Hugging Face repository. Running a trainer is a
@@ -210,4 +248,4 @@ carry full raw, cleaned, candidate, or curated corpora.
 
 ---
 
-*Last updated: October 14, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `57c1485` (main)*
+*Last updated: October 15, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `5e3b048` (main)*
