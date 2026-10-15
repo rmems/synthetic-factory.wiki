@@ -1,5 +1,8 @@
 # synthetic-factory
 
+![Banner](images/banner.jpg)
+
+
 **Registry, schemas, pipelines, and tests for synthetic data generated without a
 frontier model producing it.**
 
