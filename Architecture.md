@@ -7,6 +7,18 @@ record may ever be used for. There is no network service to boot and no
 trainer — the pipeline ends at verified splits and an evaluation protocol on
 disk.
 
+```mermaid
+flowchart LR
+    REG[config/FACTORY-REGISTRY.json<br/>+ rights policy] -.gates.-> GEN
+    GEN[registered generators<br/>procedural · oracle-grounded · tool-world · model-channel] --> RAW[outputs/raw<br/>append-only JSONL]
+    RAW --> CEN[census.py · validate_run.py · check_records.py]
+    CEN --> CLN[outputs/cleaned]
+    CLN --> CMP[compose_curated.py<br/>identity→bridge→preferences→coding→rewards]
+    CMP --> GATE[curate_gate.py<br/>audit + human review sample]
+    GATE --> CUR[outputs/curated]
+    CUR --> EXP[export_hf.py<br/>train.jsonl / eval.jsonl + provenance.json]
+```
+
 ## 1. Factory registry (identity authority)
 
 Every factory is one reviewed row in `config/FACTORY-REGISTRY.json`
