@@ -44,6 +44,15 @@ Notes:
   `import pipelines.<name>` (#441). Prefer the package form in new code; the
   CLI form is unchanged. See [Architecture](Architecture) §8.
 
+- Cursor Cloud Agents build from `.cursor/Dockerfile` via
+  `.cursor/environment.json`. The install script (`.cursor/install.sh`) is
+  idempotent: it compiles the tree and prefetches/builds the Rust `sf-oracle`.
+  Unit tests and the operator smoke check run in GitHub Actions, not in that
+  snapshot install (#432).
+
+- Relative links and shortcut citations in `README.md` and `docs/` are checked
+  by `tests/test_docs_links.py` (#432).
+
 - The optional Rust oracle is built separately:
   `cargo build --locked -p sf-oracle` (see [Architecture](Architecture)).
 
@@ -89,4 +98,4 @@ Do not add hosted-model prompt generation on `main`. See
 
 ---
 
-*Last updated: October 15, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `5e3b048` (main)*
+*Last updated: October 16, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `79ca4d5` (main, #432)*

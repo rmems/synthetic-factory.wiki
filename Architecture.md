@@ -23,15 +23,20 @@ flowchart LR
 
 Every factory is one reviewed row in `config/FACTORY-REGISTRY.json`
 (`schema_version: factory-registry-v0.4`, 68 rows), keyed by exact `path_id` and `payload_factory`,
-naming its generator, provider/channel assignment, and rights profile.
-Identity authority is this file, not a slug allowlist. Onboarding a generator
-requires adding a registry row **and** its exact
-`(generator, generator_version)` provider/channel assignment to
-`_REVIEWED_GENERATOR_RIGHTS` in `pipelines/curate_identity.py` (defined in
-`pipelines/curate_identity_registry_rows.py`); both reviews are required.
-Model-channel rows must also match `schemas/model-channel-source-policy-v1.json`
-exactly. The rights mapping lives in
-`schemas/rights-policy-v1.mapping.json` and is enforced by
+naming its generator and, where the row has them, its provider/channel
+assignment and rights profile (#432 README correction). Four rows have no
+provider/channel: the two procedural rows (`python-function-repair-factory`,
+`oracle-grounded`) also have no `rights_profile_id` and rest on their sealed
+source policy instead, and the two native-parity rows
+(`hardware-parity-spike-trajectories`, `nir-cross-runtime-equivalence`) carry
+the `native-parity-research-only-v1` rights profile. Identity authority is this
+file, not a slug allowlist. Onboarding a generator requires adding a registry
+row **and** its exact `(generator, generator_version)` provider/channel
+assignment to `_REVIEWED_GENERATOR_RIGHTS` in `pipelines/curate_identity.py`
+(defined in `pipelines/curate_identity_registry_rows.py`); both reviews are
+required. Model-channel rows must also match
+`schemas/model-channel-source-policy-v1.json` exactly. The rights mapping lives
+in `schemas/rights-policy-v1.mapping.json` and is enforced by
 `pipelines/rights_*.py`.
 
 ## 2. Generator lanes and rights (fail-closed)
@@ -84,7 +89,11 @@ recording. Concrete in-repo machinery for this direction:
 - `pipelines/verify_execution.py` — execution verification for produced code.
 - `docs/code-repair-admission.md`, `docs/code-repair-pilot.md`,
   `docs/code-repair-replay.md`, `docs/code-repair-run-v2.md`,
-  `docs/verify-execution.md` — the design and pilot notes.
+  `docs/verify-execution.md` — the design and pilot notes. Completion markers
+  stamp `execution_verification.semantics_version` **6**
+  (`EXECUTION_VERIFIER_SEMANTICS_VERSION` in `pipelines/round_txn.py`; #432).
+  `verify_execution.py --record` prints `{status, reason}` and exits `0` only
+  for `verified` (run/batch `--json` still emits `{counts, findings, blocked}`).
 
 Details of each stage: TBD (write-ups for the AST and tracing stages are not
 in the repo yet).
@@ -109,6 +118,8 @@ A deterministic, stdlib-only environment (`pipelines/tool_world/`, CLI
 across four surfaces (catalog browser, workspace, delegation, MCP-style
 servers; packs under `catalogs/tool-world-v1/`). Success is a predicate over
 environment state and every record replays from `(pack, seed, actions)`.
+Replay takes a positional `run_dir`:
+`python3 pipelines/tool_world_cli.py replay <run_dir> --record <id>` (#432).
 The first slice is generator-side only and writes outside `outputs/raw/`
 (`docs/tool-world-families-design.md`).
 
@@ -120,7 +131,7 @@ The first slice is generator-side only and writes outside `outputs/raw/`
 |---|---|
 | `sf-oracle` | Crate-backed oracle: one `sf-oracle/1` JSON request on stdin → one response on stdout (exit 2 on error). Families `spike-encoder-equivalence-pairs` (`axon-encoder`, `axon-stream-v1`) and `neuron-dynamics-counterfactuals` (`neuromod`, `neuromod-lif-v1`). Build with `cargo build --locked -p sf-oracle`; generation never invokes Cargo. |
 | `nir-rs-adapter` (`rust/nir-rs`) | Exposes the `nir-rs` crate as the NIR cross-runtime equivalence oracle. |
-| `silicon-bridge-transport` (`rust/silicon-bridge`) | Drives a Spikenaut FPGA board over UART through the `silicon-bridge` crate. |
+| `silicon-bridge-transport` (`rust/silicon-bridge`) | UART transport for a Spikenaut FPGA board via the `silicon-bridge` crate. The hardware-parity adapter reports available only when device, bitstream provenance, and board identity are declared and a `silicon-bridge` binary is on `PATH` (or `SPIKENAUT_SILICON_BRIDGE`; #432 / `docs/parity-oracles.md`). |
 
 ## 4. Validation and census
 
@@ -236,7 +247,17 @@ validator modules (plus lizard length cleanups in four test modules). Shared
 helper: `tests/refusal_case_support.py`. No `pipelines/` production code
 changed in that PR.
 
-## 10. What the pipeline deliberately does not do
+## 10. Docs link resolution (#432)
+
+`tests/test_docs_links.py` checks that every relative link and anchor in
+`README.md` and `docs/` resolves (including reference-style and shortcut
+`[#N]` / `[PR #N]` citations). #432 used that gate while correcting drift:
+registry field exceptions, Cursor Cloud install behavior, verify-execution
+semantics and CLI exits, oracle `module_digest` over the 32 `SOURCE_NAMES`
+modules, token-efficiency reading `novel_coverage_pct` from published NOTES,
+and related design-doc line references.
+
+## 11. What the pipeline deliberately does not do
 
 - No trainer: neither compose nor export launches local or cloud training,
   creates, or uploads a Hugging Face repository. Running a trainer is a
@@ -248,4 +269,4 @@ changed in that PR.
 
 ---
 
-*Last updated: October 15, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `5e3b048` (main)*
+*Last updated: October 16, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `79ca4d5` (main, #432)*

@@ -10,9 +10,11 @@ definitions).
   procedural generator, a deterministic in-repo simulator admitted as an
   authoritative oracle, or (historically) a hosted frontier model.
 - **Factory**: one reviewed row in the registry, keyed by exact `path_id` and
-  `payload_factory`, naming a generator, its provider/channel assignment,
-  and its rights profile. The Fable 5 generator appears on five rows, Grok
-  4.6 on 44.
+  `payload_factory`, naming a generator and, where present, its
+  provider/channel assignment and rights profile. Four rows have no
+  provider/channel (two procedural rows also lack `rights_profile_id`; two
+  native-parity rows use `native-parity-research-only-v1`). The Fable 5
+  generator appears on five rows, Grok 4.6 on 44.
 - **Mill**: the procedural record mill whose output is detected by declared
   payload factory, mill id prefix, and goal family
   (`pipelines/mill_family.py`). `mill_mix` in the census flags records whose
@@ -89,6 +91,9 @@ definitions).
   sets (e.g. `catalogs/python-repair-v1/`) feeding code-driven generators.
 - **Admission**: the gate a code-repair candidate must pass
   (`pipelines/code_repair/admission.py`, `docs/code-repair-admission.md`).
+  The registry route is `python-function-repair-factory` under
+  `factory-registry-v0.4` (procedural rows since v0.3); the row has no rights
+  profile and uses sealed source policy (#432 / code-repair-pilot).
 - **Trusted replay**: deterministic re-execution of recorded runs
   (`pipelines/code_repair/trusted_replay.py`). Exact mechanism: TBD.
 
@@ -121,4 +126,4 @@ A `pipelines` module that runs both as `python3 pipelines/x.py` and as
 `import pipelines.x` via the assert/join/expose prelude (`CLAUDE.md`). Eight
 former direct-only CLIs gained this in #441.
 
-*Last updated: October 15, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `5e3b048` (main)*
+*Last updated: October 16, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `79ca4d5` (main, #432)*
