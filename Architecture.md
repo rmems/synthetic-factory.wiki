@@ -257,7 +257,32 @@ semantics and CLI exits, oracle `module_digest` over the 32 `SOURCE_NAMES`
 modules, token-efficiency reading `novel_coverage_pct` from published NOTES,
 and related design-doc line references.
 
-## 11. What the pipeline deliberately does not do
+## 11. Hub card NOTES coverage (#433, issue #405)
+
+`71c98c9` (#433) added `pipelines/card_notes.py`, a pure helper that decides
+what a Hugging Face card may say about the `data/metadata/NOTES-*.md` files
+published beside its raw rounds. `scripts/publish_grok46_hub.py` passes the
+round numbers it actually holds: the card then says either that every
+published round has a NOTES file, or how many do and exactly which rounds have
+none, and that nothing is written to fill the gap. A caller that passes no
+coverage keeps the legacy sentence byte-identical. `snapshot_one` and the
+upload preflight compute coverage from the mirrored files, so a card that hides
+a hole fails the preflight. The trigger was `observability-debug-trajectories`,
+which reached Hub main with NOTES for 974 of 1435 rounds (r38–r498 missing);
+its declaration in `config/card-schemas/observability-debug-trajectories.json`
+was re-derived from the 2,869 records published on Hub main (r01–r1435).
+Tests: `tests/test_card_notes_issue_405.py`.
+
+The same PR gave `pipelines/preference_model.py` the dual-import prelude from
+section 8, so its flat and package imports are one module object (a second copy
+had made `PreferenceCurationError` from the writer uncatchable by callers).
+
+`135a3eb` (#466) split long functions in the `lef`, `dbc`, `cei`, `azr`, and
+`obs` mills into named checks with byte-identical output (same return values,
+refusal messages, and check order) and added refusal tests such as
+`tests/test_lef_refusals.py` and `tests/test_obs.py`.
+
+## 12. What the pipeline deliberately does not do
 
 - No trainer: neither compose nor export launches local or cloud training,
   creates, or uploads a Hugging Face repository. Running a trainer is a
@@ -269,4 +294,4 @@ and related design-doc line references.
 
 ---
 
-*Last updated: October 16, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `79ca4d5` (main, #432)*
+*Last updated: October 16, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `71c98c9` (main, #433)*
