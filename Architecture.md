@@ -239,13 +239,32 @@ None of the eight is registered in `_PACKAGE_SIBLING_NAMES`
 `tests/test_cli_sibling_package_imports.py` and
 `tests/cli_sibling_import_probe.py`.
 
-## 9. Fail-closed test pins (#480)
+## 9. Fail-closed test pins (#480, #490)
 
 #480 adds focused tests that change one property of a valid input and assert
 the exact refusal message for under-covered compose, export, identity, and
 validator modules (plus lizard length cleanups in four test modules). Shared
 helper: `tests/refusal_case_support.py`. No `pipelines/` production code
 changed in that PR.
+
+#490 (`650984d` to `d1b2479`) does the same for 11 mill subpackage CLIs:
+`acm`, `cei`, `code_leftover3`, `crp`, `dbm`, `ewr`, `kcl`, `obs`, `qbp`,
+`tup`, and `wsr` (`tests/test_<family>_cli_branches.py`, 145 tests). Each CLI
+is started in process three ways: `main()` reading `sys.argv`, the file run as
+a script, and `python3 -m <module>`. `tests/mill_cli_entry_support.py` undoes
+what each start-up leaves behind (`sys.argv`, the `sys.path` entry, a freshly
+imported family package, and the import-twin alias), and
+`tests/triple_cli_contract_support.py` holds the shared contract classes.
+
+One production change came with it. `acm --write DEST`
+(`pipelines/acm/cli.py`) now checks `DEST` itself against the
+`acm-mill*` / `acm-loop*` vendoring ban before writing, and refuses a
+destination that already exists: it prints
+`acm.write.dest_exists: destination exists: <path>` to stderr and exits 2
+instead of raising from `mkdir`. `run()` now returns the exit code and `main()`
+exits with it. The rest of #490 is typing and lint cleanup in
+`pipelines/acm/catalog.py` and `pipelines/acm/generate.py` with no behavior
+change.
 
 ## 10. Docs link resolution (#432)
 
@@ -294,4 +313,4 @@ refusal messages, and check order) and added refusal tests such as
 
 ---
 
-*Last updated: October 16, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `71c98c9` (main, #433)*
+*Last updated: October 16, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `d1b2479` (main, #490)*
