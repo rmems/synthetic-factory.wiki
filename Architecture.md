@@ -383,7 +383,46 @@ the bridge gate without changing what they return, raise, or write. #501
 updated `tests/test_round_txn_branches.py` to the #438 renames
 (`EXECUTION_VERIFIED_ROUNDS_FIELD`, `EXECUTION_CUTOVER_FIELD`).
 
-## 15. What the pipeline deliberately does not do
+## 15. Public `rights.json` sidecar and the procedural route (#424)
+
+A public dataset can ship a machine-readable `rights.json` sidecar, validated
+by `pipelines/rights_document.py` (strict JSON, exact field set, closed
+vocabularies; anything else raises `RightsPolicyError` at load). Each schema
+version names exactly one route:
+
+- **Schema `0.1.0`, hosted-frontier route**: provider, channel, model, terms
+  evidence, and a decision that must equal the sealed hosted authorization.
+  Hosted documents stay at `0.1.0` with the same checks as before.
+- **Schema `0.2.0`, procedural route** (`source_type: procedural`,
+  `pipelines/rights_document_procedural.py`), added by #424 (`3b53810`) for
+  datasets produced by the procedural registry rows
+  `python-function-repair-factory` and `oracle-grounded`. The document names
+  the row (`path_id`, `payload_factory`, `generator`, `generator_version`) and
+  repeats its `intended_use`, `project_training_policy`,
+  `source_license_evidence`, catalog pins (`catalog_id`, `catalog_sha256`,
+  `programs_sha256`) and `procedural_policy_sha256` exactly as the loaded
+  registry states them. `release_license` only accepts `apache-2.0` and
+  `training_ready` must be the JSON boolean `false`. A `0.2.0` document that
+  is not procedural is refused, and `RIGHTS_DOCUMENT_SCHEMA_VERSION` is now
+  `0.2.0`.
+
+`pipelines/verify_hf_release.py` decides whether to check a sidecar from the
+`rights_record` field in each repo's `release-status.json` (checks live in
+`pipelines/verify_hf_release_rights.py`). With `rights_record:
+"rights.json"`, the sidecar must be fetched, validate, name the repository,
+and agree with any `intended_use` / `project_training_policy` that
+`release-status.json` restates; a procedural sidecar must also match the
+card's `license`, the `LICENSE` text, and `release-status.json` on release
+license and `training_ready`. A failed fetch (including a 404) fails the
+repository. A null `rights_record` keeps the earlier contract, and any other
+value fails closed. The `hf-release-verify` workflow now also runs
+`tests.test_verify_hf_release_rights`.
+
+The sidecar grants nothing: training eligibility is still the registry row
+plus the fresh replay and completed-round gates, and publication authority is
+separate.
+
+## 16. What the pipeline deliberately does not do
 
 - No trainer: neither compose nor export launches local or cloud training,
   creates, or uploads a Hugging Face repository. Running a trainer is a
@@ -395,4 +434,4 @@ updated `tests/test_round_txn_branches.py` to the #438 renames
 
 ---
 
-*Last updated: October 18, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `a10f8b8` (main, #485)*
+*Last updated: October 18, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `3b53810` (main, #424)*

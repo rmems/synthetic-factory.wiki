@@ -80,7 +80,15 @@ definitions).
   `provenance.json`, and `EVAL_PROTOCOL.md`.
 - **release-status.json**: the per-dataset license/release declarations on
   Hugging Face; `python3 pipelines/verify_hf_release.py` fails closed when
-  the card, Hub tag, and this file disagree.
+  the card, Hub tag, and this file disagree. Its `rights_record` field
+  (`"rights.json"` or null) says whether a rights sidecar must be fetched and
+  checked (#424).
+- **rights.json**: the optional public rights sidecar for a Hub dataset,
+  validated by `pipelines/rights_document.py`. Schema `0.1.0` is the
+  hosted-frontier route; schema `0.2.0` is the procedural route
+  (`source_type: procedural`) bound to a procedural registry row, with
+  `release_license: apache-2.0` and `training_ready: false` (#424). It grants
+  no training or publish authority.
 
 ## Code-driven pipeline
 
@@ -126,4 +134,4 @@ A `pipelines` module that runs both as `python3 pipelines/x.py` and as
 `import pipelines.x` via the assert/join/expose prelude (`CLAUDE.md`). Eight
 former direct-only CLIs gained this in #441.
 
-*Last updated: October 16, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `79ca4d5` (main, #432)*
+*Last updated: October 18, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `3b53810` (main, #424)*
