@@ -373,6 +373,16 @@ behavior change: #431, #438, #439, #443, #456, #475, #477, #482, #483, #486,
 #487, and #488. #450 makes the `publish-hub` and `land-stacked-prs` skill
 scripts fail closed under `python -O`.
 
+That afternoon a second batch followed. #454 fixed the tree's ruff
+correctness findings (dead imports and similar) in code and made them a
+required CI check. #468 cleared lizard and mypy findings in the ACM extractor
+and catalog with byte-identical output and added tests that pin the
+AST-extract helpers, including the recursion depth at which literal
+resolution raises. #476 cleared 44 more mypy findings in mill packages and
+the bridge gate without changing what they return, raise, or write. #501
+updated `tests/test_round_txn_branches.py` to the #438 renames
+(`EXECUTION_VERIFIED_ROUNDS_FIELD`, `EXECUTION_CUTOVER_FIELD`).
+
 ## 15. What the pipeline deliberately does not do
 
 - No trainer: neither compose nor export launches local or cloud training,

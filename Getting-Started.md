@@ -36,6 +36,11 @@ Notes:
 - GitHub Actions runs these checks on pull requests and `main`
   (`.github/workflows/python.yml`, `.github/workflows/python-smoke.yml`);
   `qodana.yml` and `hf-release-verify.yml` are the other workflows.
+- `python.yml` also has a `lint` job ("ruff correctness gate", #454) that the
+  `unittest (Python 3.14)` job requires to succeed. It runs only correctness
+  rules, not style, so you can reproduce it locally with:
+  `ruff check --select F,E9,PLE,B --ignore PLE0605,B007,B008,B009,B010,B905 pipelines scripts tests .claude/skills/run-synthetic-factory/driver.py`
+  (CI pins `ruff==0.16.8`). Fix findings in code rather than adding `noqa`.
 - To mirror the CI coverage job, `REVIEW.md` uses a local venv with only
   `coverage==7.15.4` installed and runs the suite under `coverage run`.
 
