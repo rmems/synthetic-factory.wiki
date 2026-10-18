@@ -301,7 +301,79 @@ had made `PreferenceCurationError` from the writer uncatchable by callers).
 refusal messages, and check order) and added refusal tests such as
 `tests/test_lef_refusals.py` and `tests/test_obs.py`.
 
-## 12. What the pipeline deliberately does not do
+## 12. Configurable publisher roots (#445)
+
+`1c80283` (#445) makes `scripts/publish_grok46_hub.py` usable off the owner's
+workstation. Two flags, `--hf-root DIR` (the Hub mirror root) and
+`--factory-root DIR` (the factory source root), fall back to the environment
+variables `SYNTHETIC_FACTORY_HF_ROOT` and `SYNTHETIC_FACTORY_SOURCE_ROOT`, and
+then to the unchanged module defaults `HF_ROOT` and `FACTORY_ROOT`. Each root
+resolves on its own, once per run.
+
+The logic lives in the new `scripts/publish_hub_roots.py`. `main()` resolves
+both roots into one frozen `PublisherRoots`, which is active only inside a
+`with active_roots(roots):` block backed by a `ContextVar`; helpers read it
+through `active_hf_root()` and `active_factory_root()`, and the module defaults
+are never reassigned. A configured root must already be a real,
+non-symlinked directory (it is not created). The Hub root is refused when it
+names or aliases `outputs/raw/` (`pipelines/raw_tree_guard.py`) or overlaps the
+factory source, so a Hub working tree cannot change immutable raw bytes. A
+refusal prints `refusing publication root: ...`, names the flag or variable
+rather than its value, and exits 2. The `schemas` subcommand reads neither root
+and refuses both flags. Example usage is in `README.md`
+(`publish_grok46_hub.py status --hf-root ~/hf --factory-root ...`). Tests:
+`tests/test_publish_grok46_hub_roots.py`.
+
+## 13. Cross-run duplicate report for code repair (#425)
+
+Generation skips duplicates inside one run and the export deduplicates only the
+run it exports, so runs generated with different seeds could not be stacked
+safely. `7f07cab` (#425) adds a read-only report,
+`pipelines/code_repair/dedup.py`, exposed as the `dedup` subcommand of the
+code-repair CLI:
+
+```bash
+python3 pipelines/code_repair_cli.py dedup --run outputs/code-repair/<seed-a> \
+  --run outputs/code-repair/<seed-b> --out outputs/code-repair/dedup-<label>.json --json
+```
+
+Runs are given in keep-first order with repeated `--run`; `--out` is optional
+and must be a brand-new file outside every run directory. Each run is loaded
+through the existing bound readers and refused with `EXPORT_INTEGRITY_FAILURE`
+if its `RUN.json` `candidates_sha256` binding fails or any record fails the
+export's per-record integrity check. Only positives are compared, each against
+the kept positives of earlier runs, so a single run never reports anything.
+Drops carry one of three codes from `pipelines/code_repair/vocabulary.py`:
+`CROSS_RUN_DUPLICATE_EXACT` (same broken-program hash),
+`CROSS_RUN_DUPLICATE_STRUCTURAL` (same canonical-structure digest, reusing
+`selection.structural_digest`), and `CROSS_RUN_DUPLICATE_SITE` (same source
+program and module hash, mutation operator and variant, byte span, and
+replacement text). The output is a deterministic `code-repair-dedup/1` manifest with
+`runs`, `kept`, `dropped` (each naming the kept record it duplicates) and
+`counts`. Details: `docs/code-repair-run-v2.md`; tests:
+`tests/test_code_repair_dedup.py`.
+
+## 14. Shared plant-family CLI runner and the Oct 18 debt wave (#485 and others)
+
+`a10f8b8` (#485) moves the copied subcommand machinery of the `nelb`, `maos`,
+`pkg`, and `ffpc` CLIs into `pipelines/family_cli/runner.py`.
+`run_commands` parses argv, calls the named handler, and decides the exit code
+in one place (0 when the handler returns, 2 on a coded `ContractError`).
+`PlantCatalogCommands` is the shared `catalog` / `catalog-check` / `generate`
+command set; each family's `cli` supplies only its prog, help lines, printers,
+and record renderer. `mill/cli.py` keeps its own commands and uses
+`run_commands` with `json_refusals=False`, so its refusals still go to stderr
+under `--json`. The PR states that output is byte-identical to the previous
+`main` across 303 invocations.
+
+The same morning (Oct 18, 2026) a batch of refactor PRs landed that split
+complex functions into named helpers with byte-identical output and cleared
+SonarCloud, qlty, lizard, DeepSource, and ruff findings, with no intended
+behavior change: #431, #438, #439, #443, #456, #475, #477, #482, #483, #486,
+#487, and #488. #450 makes the `publish-hub` and `land-stacked-prs` skill
+scripts fail closed under `python -O`.
+
+## 15. What the pipeline deliberately does not do
 
 - No trainer: neither compose nor export launches local or cloud training,
   creates, or uploads a Hugging Face repository. Running a trainer is a
@@ -313,4 +385,4 @@ refusal messages, and check order) and added refusal tests such as
 
 ---
 
-*Last updated: October 16, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `d1b2479` (main, #490)*
+*Last updated: October 18, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `a10f8b8` (main, #485)*
