@@ -383,6 +383,22 @@ the bridge gate without changing what they return, raise, or write. #501
 updated `tests/test_round_txn_branches.py` to the #438 renames
 (`EXECUTION_VERIFIED_ROUNDS_FIELD`, `EXECUTION_CUTOVER_FIELD`).
 
+Late that evening `b7fd883` (#472) did the same for four more mills, again
+with byte-identical output. In `pipelines/search/catalog.py` the source-pin
+binding now delegates to `_bind_mill_to_source` and `_check_pair_rows`, and
+home-mill loading to helpers such as `_check_home_header`. In
+`pipelines/search/catalog_ast.py`, `literal_value` picks its container builder
+through `_container_builder` without adding a recursion frame, and both
+assignment readers share `_assignment`. In `pipelines/tup/generate.py`,
+`preference_record` builds its parts through `_goal`, `_critique`, and
+`_meta`, and steps that carry a reflection are wrapped by `_reflected`. In
+`pipelines/dbm/generate.py`, `notes_markdown` now takes
+`(pair, ok_id, bad_id, leftover3)`. New tests:
+`tests/test_search_catalog_bind.py`, `tests/test_search_catalog_ast.py`, and
+`tests/test_hopper_episode_resolution.py` (hopper prefix resolution and
+raw-root precedence; `pipelines/hopper/episode.py` itself is unchanged on
+main).
+
 ## 15. Public `rights.json` sidecar and the procedural route (#424)
 
 A public dataset can ship a machine-readable `rights.json` sidecar, validated
@@ -434,4 +450,4 @@ separate.
 
 ---
 
-*Last updated: October 18, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `3b53810` (main, #424)*
+*Last updated: October 18, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `b7fd883` (main, #472)*
