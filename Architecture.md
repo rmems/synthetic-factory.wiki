@@ -14,7 +14,8 @@ flowchart LR
     RAW --> CEN[census.py · validate_run.py · check_records.py]
     CEN -->|promote.py| CLN[outputs/cleaned]
     CLN --> CMP[compose_curated.py<br/>identity→bridge→preferences→coding→rewards]
-    CMP --> GATE[curate_gate.py<br/>audit + human review sample]
+    CMP --> EVG[compose_eval_gate.py<br/>eval denylist + do-not-train]
+    EVG --> GATE[curate_gate.py<br/>audit + human review sample]
     GATE --> CUR[outputs/curated]
     CUR --> EXP[export_hf.py<br/>train.jsonl / eval.jsonl + provenance.json]
 ```
@@ -166,7 +167,28 @@ Compose writes:
 | `records/<factory>/<file>.jsonl` | curated payload — the only subtree the audit reads |
 | `manifest/compose-manifest.jsonl` | one entry per source record: source hashes, per-lane transform name/version, action, reason codes, output hash |
 | `manifest/reward-sidecars.jsonl` | reversible copies of every source reward |
-| `COMPOSE.json` | counts, exclusions by reason code, output digests, audit result |
+| `COMPOSE.json` | counts, exclusions by reason code, output digests, audit result, and the `eval_exclusion` block (sha256 of both exclusion lists and of the alias cache) |
+
+**Eval denylist / do-not-train gate (#494, `3b9310c` / #504).** After the
+lanes decide a line, compose runs `pipelines/compose_eval_gate.py` over it.
+A retained record that names a public source repository (a `code_repair`
+record's `scenario.source.upstream.repository`, or a `real_public_engineering`
+record's `environment.source_repo`) is canonicalized offline: lowercased, then
+resolved through the committed alias cache
+`config/eval-exclusion/repo-aliases.json` (renames and transfers; compose never
+calls GitHub). The canonical `owner/name`, `program_id`, and `task_id` are then
+matched as whole values against `config/eval-exclusion/eval-denylist.json` and
+`config/eval-exclusion/do-not-train.json`. A match is excluded with
+`compose.eval_denylisted` or `compose.do_not_train_listed`; a repository that is
+missing, malformed, or absent from the cache is excluded with
+`compose.source_repo_unresolved` or `compose.source_repo_invalid`. An invalid
+list or cache raises at import. At `3b9310c` the eval denylist names 23
+repositories and the do-not-train list 19 (both `status: reviewed`, no
+`program_ids` or `task_ids` yet), and the alias cache holds 381 entries dated
+2026-10-19T01:28:28Z. `scripts/refresh_repo_aliases.py` is the operator step
+that resolves names through `gh api repos/<owner>/<name>` into a new cache file
+for review. Schemas: `schemas/eval-exclusion-list-v1.schema.json` and
+`schemas/repo-alias-cache-v1.schema.json`.
 
 `pipelines/curate_gate.py` is the final curation step: it composes the six
 lane outputs into one brand-new cleaned destination, runs the structural
@@ -187,7 +209,10 @@ tag taxonomy — and every supersession is recorded in the manifest.
 tiny split. It refuses unless the training audit reports `training_ready:
 true`, replays the deterministic compose contract from every current source
 line, requires exact agreement with stages/exclusions/mappings/sidecars, and
-refuses symlink and hard-link aliases.
+refuses symlink and hard-link aliases. The replay re-applies the eval
+denylist / do-not-train gate (`pipelines/export_replay.py`), `provenance.json`
+records the digests of both exclusion lists and the alias cache, and export
+refuses a compose made under different lists (#504).
 
 Export writes `data/curated/…` (byte-identical payload),
 `data/viewer/records.parquet`, `data/splits/train.jsonl`,
@@ -438,7 +463,88 @@ The sidecar grants nothing: training eligibility is still the registry row
 plus the fresh replay and completed-round gates, and publication authority is
 separate.
 
-## 16. What the pipeline deliberately does not do
+## 16. Task-verification gate for proposed mutations (#496)
+
+`c994215` (#505) adds `pipelines/task_gate/` with the CLI
+`pipelines/task_gate_cli.py` (design: `docs/task-verification-gate.md`). It
+turns mutation proposals, procedural or model-backed, into verified repair
+tasks against a pinned `code_repair` catalog, keeping a bug only if it breaks
+at least one of the target function's doctests. `verify` gates a JSONL file of
+proposals; `procedural` gates the procedural mutator's seeded proposals
+through the same code path (the gate never branches on `source`).
+
+```bash
+python3 pipelines/task_gate_cli.py verify --catalog <catalog_dir> --proposals proposals.jsonl \
+  --denylist <denylist.txt> [--prior-index <old>/dedup-index.jsonl ...] --out <new_dir>
+python3 pipelines/task_gate_cli.py procedural --catalog <catalog_dir> --seed 1 --count 200 \
+  --denylist <denylist.txt> --out <new_dir>
+```
+
+`--denylist` is required: a UTF-8, LF-framed text file of program ids, one per
+line, with at least one entry; a missing, empty, or malformed list refuses the
+run (exit 2, nothing written). Every proposal gets exactly one verdict, and the
+first failing rule wins:
+
+```mermaid
+flowchart LR
+    P[proposal] --> D{program on<br/>denylist?}
+    D -->|yes| V1[denylisted]
+    D -->|no| PE{row, span and<br/>mutant valid?}
+    PE -->|no| V2[parse_error]
+    PE -->|yes| DU{dedup key seen?}
+    DU -->|yes| V3[duplicate]
+    DU -->|no| OF{original passes<br/>its doctests?}
+    OF -->|no| V4[original_fails]
+    OF -->|yes| TO{mutant within<br/>time budget?}
+    TO -->|no| V5[timeout]
+    TO -->|yes| MP{mutant fails a doctest?}
+    MP -->|no| V6[mutant_passes]
+    MP -->|yes| V7[kept]
+```
+
+The dedup key is `sha256(program_id, span, replacement_text)` of the canonical
+edit, bound to the program's sha256. A run writes a brand-new directory
+(staged beside it and moved in with a no-replace rename,
+`compose_destination_rename.rename_noreplace`) holding `tasks.jsonl` (one row
+per proposal, in input order), `summary.json` (counts for all seven verdicts,
+`survival_rate`, and the digests the result depends on), and a cumulative
+`dedup-index.jsonl` that the next run passes as `--prior-index`. Each program
+runs in a child `python3 -P -s -S -B -X utf8` process with a scrubbed
+environment, a wall-clock timeout, resource limits, and socket entry points
+replaced. The design doc says plainly that this is a harness, not a security
+sandbox; for untrusted catalogs it points to the bwrap/Landlock executor in
+`code_repair`.
+
+## 17. Oct 19 refactors and fixes (#479, #500, #511, #514)
+
+- **Shared catalog-mill CLI layer** (`6e0166c`, #479). The seven catalog-backed
+  mill CLIs now share `pipelines/catalog_cli/`. `GenerateCommands` (`flk`,
+  `gql`, `msd`, `rag`, `saf`) provides `catalog-check` over a pinned plant
+  catalog directory (exit 1 on findings) and `generate` into a new directory;
+  `ExtractCommands` (`mac`, `sbox`) provides `catalog-check` of the committed
+  catalog and an AST `extract`. Both exit 2 on a refusal or usage error. Each
+  `cli.py` keeps its own prog, refusal class, and entry points; the PR reports
+  byte-identical behavior across 977 harness cases.
+- **One exclusive-run writer** (`ebf96fb`, #514). The `crp`, `code_leftover3`,
+  `ttf`, `nelb`, `ffpc`, `maos`, and `pkg` generators now write their batch and
+  notes files through `pipelines/run_writer/exclusive_run.py`: refuse a
+  destination under `outputs/raw/` or one that already exists, pin the parent
+  directory by descriptor, create each file `O_EXCL`, and unlink a partial tree
+  on any failure. The same PR bounds round numbers in `pipelines/round_txn.py`
+  (`MAX_ROUND_NUMBER = 9999`; `round_label` raises `TransactionError` for
+  anything else, and read-only frontier scans skip out-of-range
+  `batch-r<digits>` files) and clears the remaining SonarCloud findings.
+- **Whole-word plan-change matching** (`b84e0e4`, #500).
+  `pipelines/round_txn_agentic.py` now matches plan-change terms through
+  `PLAN_CHANGE_RE` in `round_txn_agentic_terms.py`, so `add` matches `added`
+  but not `address` or `padding`. #503 follows the #438 renames in the
+  round-txn branch-coverage tests.
+- **CI aggregate gate** (`7752b89`, #511). The aggregate unittest job in
+  `.github/workflows/python.yml` runs under `!cancelled()`, so a superseded
+  push skips it instead of failing, and it still fails when any needed job
+  did not succeed.
+
+## 18. What the pipeline deliberately does not do
 
 - No trainer: neither compose nor export launches local or cloud training,
   creates, or uploads a Hugging Face repository. Running a trainer is a
@@ -450,4 +556,4 @@ separate.
 
 ---
 
-*Last updated: October 18, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `b7fd883` (main, #472)*
+*Last updated: October 19, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `ebf96fb` (main, #514)*

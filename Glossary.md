@@ -60,6 +60,19 @@ definitions).
   every source reward, so reward transforms are auditable.
 - **COMPOSE.json**: compose-time record of counts, exclusions by reason code,
   output digests, and the audit result.
+- **Eval denylist / do-not-train list**
+  (`config/eval-exclusion/eval-denylist.json`, `do-not-train.json`): reviewed
+  lists of canonical repositories (and, when present, program and task ids)
+  whose records compose excludes, with reason codes `compose.eval_denylisted`
+  and `compose.do_not_train_listed` (#494).
+- **Repo alias cache** (`config/eval-exclusion/repo-aliases.json`): committed,
+  timestamped map of repository renames and transfers that compose uses to
+  canonicalize `owner/name` offline; refreshed by
+  `scripts/refresh_repo_aliases.py`.
+- **Task gate** (`pipelines/task_gate/`): turns mutation proposals into
+  verified repair tasks; each proposal gets one of seven verdicts
+  (`denylisted`, `parse_error`, `duplicate`, `original_fails`, `timeout`,
+  `mutant_passes`, `kept`) (#496).
 - **Integration plan** (`curation-integration-plan/v1`): the data-defined
   composition order — a reviewer-readable chain of which lane outputs were
   overlaid in which order.
@@ -134,4 +147,4 @@ A `pipelines` module that runs both as `python3 pipelines/x.py` and as
 `import pipelines.x` via the assert/join/expose prelude (`CLAUDE.md`). Eight
 former direct-only CLIs gained this in #441.
 
-*Last updated: October 18, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `3b53810` (main, #424)*
+*Last updated: October 19, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `ebf96fb` (main, #514)*
