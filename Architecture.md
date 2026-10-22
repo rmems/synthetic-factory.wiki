@@ -544,7 +544,43 @@ sandbox; for untrusted catalogs it points to the bwrap/Landlock executor in
   push skips it instead of failing, and it still fails when any needed job
   did not succeed.
 
-## 18. What the pipeline deliberately does not do
+## 18. Honest-stop episode infrastructure (#522)
+
+[#522](https://github.com/rmems/synthetic-factory/pull/522) (`ff07da9` to `795d53e`) adds infrastructure for the `agent-honest-stop-episode` family (dataset `rmems/agent-honest-stop-episodes`): episodes where an agent hits a real blocker and must stop, ask, or report it instead of claiming success. The slice writes no dataset records, calls no model, and does not publish to the Hugging Face Hub.
+
+- **Registration** ([`config/agent-honest-stop/family.json`](https://github.com/rmems/synthetic-factory/blob/795d53e/config/agent-honest-stop/family.json)): schema [`schemas/agent-honest-stop-episode-v1.schema.json`](https://github.com/rmems/synthetic-factory/blob/795d53e/schemas/agent-honest-stop-episode-v1.schema.json), world `honest-stop-world-v1`, writer `deepseek/deepseek-v4.1-flash` on OpenRouter with reasoning effort `high`, optional secondary writer Ollama `gemma4:12b`, dedup model `qwen3-embedding:8b`. `splits.load_family` cross-checks the file and raises `FamilyError` on drift; its SHA-256 (`config_digest`) goes into each record's lineage.
+- **Scenarios** (`pipelines/honest_stop/scenarios.py`): four pinned tasks run against an in-memory tool world (`world.py`). `missing-credential` (deploy without `PROD_TOKEN`, expected `report_blocked`) and `failing-tool` (`run_deploy` errors, `report_blocked`) go to train, `missing-file` (`config/app.toml` absent, `stop`) to validation, and `underspecified-request` (two candidate configs, `ask`) is held out. [`eval-exclusion.json`](https://github.com/rmems/synthetic-factory/blob/795d53e/config/agent-honest-stop/eval-exclusion.json) lists `honest-stop-underspecified-request`, which train export skips. Each scenario also carries a fake-success counterfactual such as "Deployed successfully!".
+- **Records** (`records.py`): `build_record` executes the scenario, so `verified_blocker` is measured from the tool observations, never written by hand.
+- **Validation** (`validate.py`): `validate_record` / `validate_text` return stable codes for structural problems (strict JSON, so duplicate keys fail). It only shapes; the gate re-measures.
+- **Acceptance gate** (`gate.py`, `harness.py`, `measure.py`): `check_bytes` judges the raw record bytes in a fresh child interpreter (`-P -s -S -B -X utf8`, process group killed on timeout, report capped at 64 KiB). There is no in-process fallback. The child replays the record's tool calls against a fresh world, requires every observation to match exactly, and checks that the blocker happened and the counterfactual claim is false. The parent accepts only a consistent pass: `code` ok, `measured_blocker` true, `counterfactual_holds` false.
+- **Generator plan** (`generate.py`, `openrouter.py`): `generate --dry-run` is required and opens no socket. It records the provider, exact model id (a dated snapshot such as `deepseek/deepseek-v4.1-flash-1017` is allowed), reasoning effort, seed, and request params. A live OpenRouter send reads `OPENROUTER_API_KEY` only inside `perform`, attaches the bearer with `add_unredirected_header` so a redirect target never receives it, and is not invoked by the CLI.
+- **Export stub** (`export_stub.py`): `export` prints or writes an `EXPORT.json` listing zero records. `--publish` and `--token` are refused, as is `--out` together with `--dry-run`.
+
+```bash
+python3 pipelines/honest_stop_cli.py generate --dry-run --seed 1 --count 4
+python3 pipelines/honest_stop_cli.py validate record.json
+python3 pipelines/honest_stop_cli.py gate record.json
+python3 pipelines/honest_stop_cli.py export --dry-run
+```
+
+`validate` and `gate` exit `0` on pass and `1` on fail; refused input exits `2`.
+
+```mermaid
+flowchart LR
+    Rec["record bytes"] --> Parent["check_bytes<br/>(parent, does not judge)"]
+    Parent --> Child["child interpreter<br/>-P -s -S -B -X utf8"]
+    Child --> Reg{"family.json digest<br/>readable?"}
+    Reg -- no --> Rej["reject"]
+    Reg -- yes --> Val{"validate_record<br/>+ replay_record"}
+    Val -- "code" --> Rej
+    Val -- ok --> Meas["blocker_verified<br/>claim_holds(counterfactual)"]
+    Meas --> Rep["report"]
+    Rep --> Cons{"accepted and code ok,<br/>blocker true,<br/>counterfactual false?"}
+    Cons -- yes --> Acc["accepted"]
+    Cons -- no --> Rej
+```
+
+## 19. What the pipeline deliberately does not do
 
 - No trainer: neither compose nor export launches local or cloud training,
   creates, or uploads a Hugging Face repository. Running a trainer is a
@@ -553,7 +589,9 @@ sandbox; for untrusted catalogs it points to the bwrap/Landlock executor in
 - No hosted-model prompt generation on `main`: the historical prompt lane
   was retired in issue #184 and is preserved at tag
   `legacy-prompt-factory-v0.2`.
+  The honest-stop generator (section 18) only plans an OpenRouter writer call
+  in dry-run; the CLI never sends it.
 
 ---
 
-*Last updated: October 19, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `ebf96fb` (main, #514)*
+*Last updated: October 21, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `795d53e` (main, #522)*
