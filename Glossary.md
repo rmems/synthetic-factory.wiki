@@ -73,6 +73,14 @@ definitions).
   verified repair tasks; each proposal gets one of seven verdicts
   (`denylisted`, `parse_error`, `duplicate`, `original_fails`, `timeout`,
   `mutant_passes`, `kept`) (#496).
+- **Sandboxed harness** (`SandboxedHarness`, `--sandbox`): runs the task
+  gate's doctests on `code_repair`'s bwrap/Landlock boundary and judges
+  HMAC-sealed per-example records in the parent; refuses with
+  `TASK_GATE_HARNESS_UNAVAILABLE` rather than falling back (#513).
+- **Difficulty band**: the stage after the task gate that runs a student solver
+  `attempts_per_task` times on each kept task and labels it `band_kept`,
+  `too_easy`, `too_hard`, or `seed_needed` (zero passes) against a required
+  `difficulty-band-contract/1` (#512, part of #497).
 - **Integration plan** (`curation-integration-plan/v1`): the data-defined
   composition order — a reviewer-readable chain of which lane outputs were
   overlaid in which order.
@@ -147,4 +155,4 @@ A `pipelines` module that runs both as `python3 pipelines/x.py` and as
 `import pipelines.x` via the assert/join/expose prelude (`CLAUDE.md`). Eight
 former direct-only CLIs gained this in #441.
 
-*Last updated: October 19, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `ebf96fb` (main, #514)*
+*Last updated: October 22, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `b5ceeca` (main, #513)*

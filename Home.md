@@ -41,4 +41,4 @@ artifacts.
 
 ---
 
-*Last updated: October 21, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `795d53e` (main, #522)*
+*Last updated: October 22, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `b5ceeca` (main, #513)*

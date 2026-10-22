@@ -478,6 +478,7 @@ python3 pipelines/task_gate_cli.py verify --catalog <catalog_dir> --proposals pr
   --denylist <denylist.txt> [--prior-index <old>/dedup-index.jsonl ...] --out <new_dir>
 python3 pipelines/task_gate_cli.py procedural --catalog <catalog_dir> --seed 1 --count 200 \
   --denylist <denylist.txt> --out <new_dir>
+# add --sandbox to either command to run doctests on code_repair's OS boundary (#513)
 ```
 
 `--denylist` is required: a UTF-8, LF-framed text file of program ids, one per
@@ -511,9 +512,99 @@ per proposal, in input order), `summary.json` (counts for all seven verdicts,
 `dedup-index.jsonl` that the next run passes as `--prior-index`. Each program
 runs in a child `python3 -P -s -S -B -X utf8` process with a scrubbed
 environment, a wall-clock timeout, resource limits, and socket entry points
-replaced. The design doc says plainly that this is a harness, not a security
-sandbox; for untrusted catalogs it points to the bwrap/Landlock executor in
-`code_repair`.
+replaced (`SubprocessHarness`, still the default). That default is a harness,
+not a security sandbox: its network block is in-process and best effort, and a
+hostile program can forge the report line. For untrusted mutants, pass
+`--sandbox` (below).
+
+### 16.1 Sandboxed harness (`--sandbox`, #513)
+
+`b5ceeca` (#513) adds `SandboxedHarness` (`pipelines/task_gate/sandboxed.py`),
+selected with `--sandbox` on `verify` or `procedural`. It reuses
+`code_repair`'s OS boundary instead of reimplementing it (`bwrap-ro-netns-v1`:
+read-only root, unshared user/net/pid namespaces, private tmp, seccomp,
+unprivileged uid) plus the Landlock allowlist, so the network is denied by the
+kernel (empty network namespace, EPERM on `connect`), not by patching
+`socket`. Verdict semantics and the dedup key are unchanged.
+
+The verdict is made in the parent, never in the process that loads the
+program:
+
+```mermaid
+sequenceDiagram
+    participant P as Parent (gate)
+    participant C as Sandboxed child
+    P->>P: sandboxed_plan.py parses the target's doctests,<br/>writes program.py with that docstring emptied
+    P->>C: per-run key + each example's source (stdin only)
+    C->>C: _sandboxed_child.py runs examples through doctest,<br/>recording what each one produced
+    C->>P: one numbered record per example,<br/>sealed with HMAC-SHA256 (_sandboxed_record.py)
+    P->>P: sandboxed_judge.py opens the records and compares them<br/>with the kept expectations (doctest checker + option flags)
+```
+
+- A pass cannot be forged: the expected outputs never enter the sandbox.
+- A write to the report from outside the child's own code (a forked poller,
+  a write to an inherited descriptor, a truncation) makes the run `crashed`,
+  never a verdict. The key is never in argv, the environment, the workdir or a
+  readable fd, and Landlock keeps `/proc/self/mem` unreadable.
+- Output is recorded up to 1 MiB per run; more is `crashed`
+  (`output_truncated`). `SubprocessHarness` has no such budget.
+- The gate refuses a mutant whose body newly reads `__doc__`, `__code__`, those
+  names as string literals, or `inspect.getsource`/`getdoc`
+  (`mutant_escapes_target_body`), since the sandboxed docstring is emptied.
+  The design doc lists what this best-effort check leaves open (runtime-built
+  names, `open(__file__)`, `sys._getframe()` and similar) and says to treat a
+  `kept` verdict from an adversarial proposer as unverified against that.
+- No fallback: if bwrap or Landlock is unavailable, or the resource-limit and
+  Landlock attestations are missing, the run is refused with
+  `TASK_GATE_HARNESS_UNAVAILABLE`.
+- `summary.json` now records `inputs.harness` with `kind` (`subprocess` or
+  `sandboxed`), the isolation identity, and the child bundle digest.
+
+### 16.2 Difficulty band (#512, part of #497)
+
+`ea99690` (#512) adds the stage after the gate
+(`pipelines/task_gate/band_run.py`): it reads `tasks.jsonl`, skips and counts
+every non-`kept` row, and runs the current student `attempts_per_task` times on
+each kept task to keep only the learnable band. There is no CLI entry and no
+real student adapter yet: the stage takes a pluggable `band_solver.Solver`
+(`solve(task, attempt)` returns candidate module text, seeing only the broken
+module) and is tested with a deterministic scripted solver.
+
+- **Contract, not constants.** A required JSON contract
+  `{"format": "difficulty-band-contract/1", "attempts_per_task",
+  "pass_rate_min", "pass_rate_max"}`; missing or malformed refuses the run
+  before any attempt (`BAND_CONTRACT_MISSING` / `BAND_CONTRACT_MALFORMED`).
+  `attempts_per_task` is an integer in [2, 64], and `0 < min <= max < 1`,
+  compared as exact fractions.
+- **Scoring.** The stage, not the solver, scores: a candidate must be a legal
+  rewrite of the target body (`mutation.candidate_problem`, so it cannot edit
+  the doctests) and the reference harness must run it to a pass with at least
+  one doctest attempted. An illegal candidate is a failed attempt; a solver
+  that raises refuses the run (`BAND_SOLVER_FAILED`).
+- **Integrity.** Each kept row is rebuilt through `mutation.resolve` and must
+  match its recorded program and mutant sha256, or the run refuses before any
+  attempt.
+
+```mermaid
+flowchart LR
+    T[kept task] --> S{successes == 0?}
+    S -->|yes| SN[seed_needed]
+    S -->|no| L{pass rate < min?}
+    L -->|yes| TH[too_hard]
+    L -->|no| H{pass rate > max?}
+    H -->|yes| TE[too_easy]
+    H -->|no| K[band_kept]
+```
+
+Every evaluated row is the gate row plus `generator`, `attempts`, `successes`,
+`pass_rate` and `band`; for `generator=self`, `band_provenance.check_row`
+requires those fields and exact consistency (`pass_rate == successes /
+attempts`) on every row written. A run writes a new directory (staged, renamed
+with no replace) holding `band-rows.jsonl` (all rows), `band-kept.jsonl`,
+`seed_needed.jsonl` (zero-pass tasks, kept for teacher or procedural seeding
+rather than discarded) and `band-summary.json` (band counts, contract digest
+and bounds as exact rationals such as `"1/10"`, input digests, and a
+histogram of tasks per success count).
 
 ## 17. Oct 19 refactors and fixes (#479, #500, #511, #514)
 
@@ -594,4 +685,4 @@ flowchart LR
 
 ---
 
-*Last updated: October 21, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `795d53e` (main, #522)*
+*Last updated: October 22, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `b5ceeca` (main, #513)*
