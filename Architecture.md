@@ -145,6 +145,19 @@ The first slice is generator-side only and writes outside `outputs/raw/`
   preferences, rewards, spikes, thalamic records, safety, provenance, and
   more).
 - `pipelines/check_records.py` — reward / spike order / id checks.
+- `pipelines/validate_vset.py` — VSET actor-provenance records (`<record|dir>`,
+  `--oracle <record> --pack <repo-pack>`, `--manifest <manifest>`). Since
+  [#520](https://github.com/rmems/synthetic-factory/pull/520) ([`2814190`](https://github.com/rmems/synthetic-factory/commit/2814190)) oracle grading
+  (`pipelines/vset_oracle_exec.py` and the `vset_oracle_*` modules) runs the
+  reference and hidden suites in the validating process, while candidate `src/`
+  modules load only in a child that answers calls; containers and exception
+  types cross as data. The parent's `unittest` result decides pass or fail, and
+  a suite certifies only when every test id counted from the restored suite
+  files ran and passed, so a forged `TestCase.run`, a patched
+  `__init_subclass__`, or an early exit cannot certify a missing method. Suite
+  files and helpers are recopied from the pristine pack (helpers are imported
+  from that snapshot), and a suite whose source ids disagree with `unittest`
+  collection is rejected.
 
 `curate_agentic.py` quarantines cross-factory records rather than composing
 them into a cleaned tree. A single file or one-factory source remains dry-run
@@ -471,7 +484,11 @@ turns mutation proposals, procedural or model-backed, into verified repair
 tasks against a pinned `code_repair` catalog, keeping a bug only if it breaks
 at least one of the target function's doctests. `verify` gates a JSONL file of
 proposals; `procedural` gates the procedural mutator's seeded proposals
-through the same code path (the gate never branches on `source`).
+through the same code path. Verdicts never branch on the proposal source, and
+since [#530](https://github.com/rmems/synthetic-factory/pull/530) ([`ed62f58`](https://github.com/rmems/synthetic-factory/commit/ed62f58)) the recorded
+source is only `unspecified`, `model`, or `procedural`: a JSON row may claim
+`unspecified` or `model`, only the procedural mutator sets `procedural`, and
+any other self-declared value is stored as `unspecified`.
 
 ```bash
 python3 pipelines/task_gate_cli.py verify --catalog <catalog_dir> --proposals proposals.jsonl \
@@ -503,8 +520,28 @@ flowchart LR
     MP -->|yes| V7[kept]
 ```
 
-The dedup key is `sha256(program_id, span, replacement_text)` of the canonical
-edit, bound to the program's sha256. A run writes a brand-new directory
+Hardening in #530 ([`ed62f58`](https://github.com/rmems/synthetic-factory/commit/ed62f58)):
+
+- **Denylist copies.** A program is also `denylisted` when its whole module's
+  normalized text matches a denylisted program loaded in the same catalog, so a
+  copy under a new id is refused. A renamed function or a changed docstring is
+  not the same module.
+- **Dedup key.** The key is `sha256(program_id, program_sha256, normalized
+  mutant)` (`task-gate-key/3`). Normalization walks the mutant's AST with an
+  explicit stack and drops the `is_lazy=0` and `ctx=Load()` defaults, so
+  whitespace and redundant parentheses share one key on Python 3.14 and 3.15
+  and a long left-nested chain (700 terms in the tests) is still judged; a
+  literal containing those words stays distinct. The index row still stores
+  the raw minimal-edit span. The index format is `task-gate-dedup-index/3`, and
+  a `task-gate-dedup-index/2` file is refused as malformed rather than loaded
+  as a prior run that matches nothing.
+- **Stdout-only misses.** A mutant whose only doctest misses are extra stdout
+  in front of a displayed value that still matches the expected output is
+  `mutant_passes` (`mutant_equivalent_stdout`), not `kept`. A printed line with
+  no displayed value is still a real miss, and a doctest that stops reporting
+  after its first failure no longer hides a later real miss.
+
+A run writes a brand-new directory
 (staged beside it and moved in with a no-replace rename,
 `compose_destination_rename.rename_noreplace`) holding `tasks.jsonl` (one row
 per proposal, in input order), `summary.json` (counts for all seven verdicts,

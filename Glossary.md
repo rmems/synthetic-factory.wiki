@@ -72,7 +72,9 @@ definitions).
 - **Task gate** (`pipelines/task_gate/`): turns mutation proposals into
   verified repair tasks; each proposal gets one of seven verdicts
   (`denylisted`, `parse_error`, `duplicate`, `original_fails`, `timeout`,
-  `mutant_passes`, `kept`) (#496).
+  `mutant_passes`, `kept`) (#496). Dedup keys are `task-gate-key/3` over the
+  normalized mutant AST, and a normalized copy of a denylisted module is
+  denylisted under any id (#530).
 - **Sandboxed harness** (`SandboxedHarness`, `--sandbox`): runs the task
   gate's doctests on `code_repair`'s bwrap/Landlock boundary and judges
   HMAC-sealed per-example records in the parent; refuses with
