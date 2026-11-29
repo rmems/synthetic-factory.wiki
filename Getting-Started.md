@@ -103,4 +103,8 @@ Do not add hosted-model prompt generation on `main`. See
 
 ---
 
-*Last updated: October 16, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `79ca4d5` (main, #432)*
+## Operator recipes and evidence validation
+
+The checked-in `justfile` is the human-facing operator entry point and wraps the same commands used without Just. Write recipes take an explicit new destination and reject paths that alias the raw tree. Review admission rejects forged or respelled evidence labels and parses review dates strictly. The raster gate applies its one-spike tolerance without stacking that tolerance across checks.
+
+[justfile](https://github.com/rmems/synthetic-factory/blob/c39669bc27ddec33c044a25209b62f057aebf542/justfile) | [pipelines/curate_gate_review.py](https://github.com/rmems/synthetic-factory/blob/c39669bc27ddec33c044a25209b62f057aebf542/pipelines/curate_gate_review.py) | [pipelines/curate_bridge_gate.py](https://github.com/rmems/synthetic-factory/blob/c39669bc27ddec33c044a25209b62f057aebf542/pipelines/curate_bridge_gate.py) | [tests/test_curate_bridge_gate_spike_slack.py](https://github.com/rmems/synthetic-factory/blob/c39669bc27ddec33c044a25209b62f057aebf542/tests/test_curate_bridge_gate_spike_slack.py)

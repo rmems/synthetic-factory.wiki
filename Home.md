@@ -2,7 +2,6 @@
 
 ![Banner](images/banner.jpg)
 
-
 **Registry, schemas, pipelines, and tests for synthetic data generated without a
 frontier model producing it.**
 
@@ -41,4 +40,10 @@ artifacts.
 
 ---
 
-*Last updated: October 25, 2026 · Updated by: Wiki Keeper (Grok Bot) · Code reference: `ed62f58` (main, #530)*
+## Latest documentation refresh
+
+- [Operator recipes and evidence validation](Getting-Started#operator-recipes-and-evidence-validation)
+- [Devin DeepWiki](https://app.devin.ai/org/your-organization-d33af45a/wiki/rmems/synthetic-factory?branch=main)
+- [Repository revision reviewed](https://github.com/rmems/synthetic-factory/tree/c39669bc27ddec33c044a25209b62f057aebf542)
+
+*Wiki updates by Codex (OpenAI).*
