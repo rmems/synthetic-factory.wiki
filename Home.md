@@ -1,6 +1,8 @@
 # synthetic-factory
 
-![Banner](images/banner.jpg)
+![A compact factory of paper examples moves through evidence and deduplication gates to an organized artifact stack](assets/wiki-cover.png)
+
+*Wiki cover illustration by Codex (OpenAI).*
 
 **Registry, schemas, pipelines, and tests for synthetic data generated without a
 frontier model producing it.**
